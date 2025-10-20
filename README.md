@@ -1,222 +1,188 @@
-# ComfyUI Qwen2.5-VL GGUF Nodes
+# ComfyUI-GGUF-VisionLM
 
-ComfyUI custom nodes for running **GGUF quantized Qwen2.5-VL** models using llama.cpp. This allows efficient image description and vision-language tasks with reduced memory usage.
+> Run GGUF Vision Language Models locally in ComfyUI. Text, image, and video analysis with low memory. Supports Qwen2.5-VL, Qwen3-VL, Llama 3, LLaVA, MiniCPM-V, Moondream, and more VLMs on consumer hardware.
 
-## Features
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 
-- 🚀 **GGUF Model Support**: Run quantized Qwen2.5-VL models efficiently
-- 💾 **Low Memory Usage**: Use quantized models (Q4, Q5, Q6, Q8, etc.)
-- 🖼️ **Image Description**: Generate detailed descriptions of images
-- 📦 **Batch Processing**: Process multiple images at once
-- ⚙️ **Configurable**: Control context size, GPU layers, temperature, etc.
-- 🔄 **Auto-detection**: Automatically finds mmproj files
+## ✨ Features
 
-## Installation
+- 🚀 **Local Execution** - Run VLMs completely locally on your hardware
+- 💾 **Low Memory** - GGUF quantization (Q4_K_M, Q8_0, etc.)
+- 🎯 **Multi-Modal** - Text generation, image analysis, video understanding
+- 📦 **Auto Download** - One-click model download from dropdown
+- 🤖 **Smart Matching** - Automatic mmproj detection and download
+- ⚙️ **YAML Config** - Easy model management without code changes
+- 🔄 **Batch Processing** - Process multiple images at once
 
-### 1. Install llama-cpp-python
+## 📦 Supported Models
 
-**For GPU support (CUDA):**
-```bash
-CMAKE_ARGS="-DGGML_CUDA=on" uv pip install llama-cpp-python
-```
+### Vision Language Models
+- **Qwen Series**: 2.5-VL (3B/7B), 3-VL (8B)
+- **Llama 3**: Vision models
+- **LLaVA**: Multiple variants
+- **MiniCPM-V**: Lightweight VLMs
+- **Moondream**: Ultra-light models
+- And more...
 
-**For CPU only:**
-```bash
-uv pip install llama-cpp-python
-```
+**Total**: 8+ model families, 16+ variants
 
-**For Metal (macOS):**
-```bash
-CMAKE_ARGS="-DGGML_METAL=on" uv pip install llama-cpp-python
-```
+## 🚀 Quick Start
 
-### 2. Install Dependencies
-
-```bash
-cd /home/qhu/Workspace/ComfyUI-qwenVL
-uv pip install -r requirements.txt
-```
-
-## Getting GGUF Models
-
-### Option 1: Download Pre-quantized Models
-
-Search for Qwen2.5-VL GGUF models on Hugging Face. Example:
-- [bartowski/Qwen2.5-VL-7B-Instruct-GGUF](https://huggingface.co/bartowski/Qwen2.5-VL-7B-Instruct-GGUF)
-
-Download both:
-- The GGUF model file (e.g., `Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf`)
-- The mmproj file (e.g., `Qwen2.5-VL-7B-Instruct.mmproj-f16.gguf`)
-
-### Option 2: Quantize Your Own
+### 1. Installation
 
 ```bash
-# Clone llama.cpp
-git clone https://github.com/ggerganov/llama.cpp
-cd llama.cpp
-
-# Build
-mkdir build && cd build
-cmake .. -DGGML_CUDA=ON
-cmake --build . --config Release
-
-# Convert and quantize
-python convert_hf_to_gguf.py /path/to/Qwen2.5-VL-7B-Instruct
-./llama-quantize model-f16.gguf model-Q4_K_M.gguf Q4_K_M
+cd ComfyUI/custom_nodes
+git clone https://github.com/walke2019/ComfyUI-GGUF-VisionLM
+cd ComfyUI-GGUF-VisionLM
+pip install -r requirements.txt
 ```
 
-## Usage
+### 2. Install llama-cpp-python
 
-### Node 1: Load Qwen2.5-VL GGUF Model
+**CUDA (NVIDIA GPU):**
+```bash
+CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python
+```
 
-Loads the GGUF model configuration. Automatically scans `models/text_encoders/` directory and any extra model paths configured in ComfyUI.
+**CPU only:**
+```bash
+pip install llama-cpp-python
+```
 
-**Parameters:**
-- `model`: Dropdown selection of available GGUF models (scanned from `models/text_encoders/` and extra model paths)
-- `mmproj_path`: (Optional) Path to mmproj file. Leave empty for auto-detection
-- `n_ctx`: Context window size (default: 4096)
-- `n_gpu_layers`: GPU layers to offload (-1 = all, 0 = CPU only)
+**Metal (macOS):**
+```bash
+CMAKE_ARGS="-DGGML_METAL=on" pip install llama-cpp-python
+```
 
-**Extra Model Paths Support:**
-This node supports ComfyUI's `extra_model_paths.yaml` configuration. You can add additional directories to search for GGUF models by adding them to your ComfyUI configuration:
+### 3. Usage
+
+1. Restart ComfyUI
+2. Add node: **🔥 Qwen2.5-VL GGUF (All-in-One)**
+3. Select model from dropdown:
+   - Local models: Direct filename
+   - Downloadable: `[⬇️ Series] filename`
+4. Connect image input and execute
+
+That's it! Models auto-download on first use.
+
+## 📖 Nodes
+
+### 🔥 Qwen2.5-VL GGUF (All-in-One)
+
+All-in-one node combining model loading and inference.
+
+**Key Parameters:**
+- `model` - Select from dropdown (local or downloadable)
+- `image` - Input image
+- `prompt` - Description prompt (default: "Describe this image in detail.")
+- `max_tokens` - Max generation length (512)
+- `temperature` - Sampling temperature (0.7)
+- `n_ctx` - Context window (4096)
+- `n_gpu_layers` - GPU layers (-1 = all)
+
+**Output:**
+- `description` - Generated text
+
+### Other Nodes
+
+- **Load Qwen2.5-VL GGUF Model** - Separate model loading
+- **Qwen2.5-VL GGUF Describe Image** - Single image description
+- **Qwen2.5-VL GGUF Batch Describe** - Batch processing
+
+## 🔧 Configuration
+
+### Adding New Models
+
+Edit `model_registry.yaml`:
 
 ```yaml
-# In ComfyUI/extra_model_paths.yaml
-text_encoders:
-    - /path/to/your/gguf/models
+vision_language_models:
+  your-series:
+    series_name: "Your Series"
+    business_type: "image_analysis"
+    models:
+      - model_name: "Your-Model-7B"
+        repo: "user/repo-GGUF"
+        mmproj: "mmproj-file.gguf"
+        variants:
+          - name: "Q4_K_M"
+            file: "model-q4.gguf"
+            size: "~4GB"
+            recommended: true
 ```
 
-**Output:**
-- `model`: GGUF model configuration object
+Restart ComfyUI to see new models.
 
-### Node 2: Qwen2.5-VL GGUF Describe Image
+### Model Registry
 
-Generates a description for a single image.
+All models configured in `model_registry.yaml`:
+- **Image Analysis** - Vision Language Models
+- **Text Generation** - Text-only models
+- **Video Analysis** - Video understanding models
 
-**Parameters:**
-- `model`: Model from loader node
-- `image`: Input image (IMAGE type from ComfyUI)
-- `prompt`: Text prompt for description (default: "Describe this image in detail.")
-- `max_tokens`: Maximum tokens to generate (default: 512)
-- `temperature`: Sampling temperature (0.0-2.0, default: 0.7)
-- `top_p`: Nucleus sampling (0.0-1.0, default: 0.9)
-- `top_k`: Top-k sampling (default: 50)
-- `seed`: Random seed for reproducibility
+## 💡 Tips
 
-**Output:**
-- `description`: Generated text description
+### Performance
+- Use **Q4_K_M** for best quality/speed balance
+- Set `n_gpu_layers=-1` for full GPU usage
+- Enable Flash Attention for faster inference
 
-### Node 3: Qwen2.5-VL GGUF Batch Describe
+### Network
+- First download may take time (models are large)
+- Use proxy if needed for HuggingFace access
+- Downloads are cached and resumable
 
-Process multiple images and return all descriptions.
+### Troubleshooting
 
-**Parameters:**
-- `model`: Model from loader node
-- `images`: Batch of images (IMAGE type)
-- `prompt`: Text prompt for all images
-- `max_tokens`: Maximum tokens per image
-- `temperature`: Sampling temperature
-- `seed`: Base random seed
+**Model not showing?**
+- Check `model_registry.yaml` syntax
+- Run `python3 test_registry.py` to verify
+- Restart ComfyUI
 
-**Output:**
-- `descriptions`: Concatenated descriptions for all images
+**Download failed?**
+- Check network connection
+- Verify HuggingFace repo URL
+- Check available disk space
 
-## Example Workflow
+**mmproj not found?**
+- System auto-downloads missing mmproj
+- Or manually specify in `mmproj_path` parameter
 
-```
-[Load Image] → [Qwen2.5-VL GGUF Describe Image] → [Save Text]
-                        ↑
-[Load Qwen2.5-VL GGUF Model]
-```
+## 📚 Documentation
 
-1. **Load Qwen2.5-VL GGUF Model**
-   - model_path: `/path/to/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf`
-   - mmproj_path: (leave empty for auto-detection)
-   - n_ctx: 4096
-   - n_gpu_layers: -1
+- **Quick Start**: See above
+- **Model Registry**: Edit `model_registry.yaml`
+- **Testing**: Run `python3 test_registry.py`
 
-2. **Load Image**
-   - Load your image
+## 🤝 Contributing
 
-3. **Qwen2.5-VL GGUF Describe Image**
-   - Connect model and image
-   - prompt: "Describe this image in detail."
-   - max_tokens: 512
+Contributions welcome! To add a new model:
 
-4. **Save or Display**
-   - Use the description output
+1. Edit `model_registry.yaml`
+2. Add model configuration
+3. Test with `test_registry.py`
+4. Submit PR
 
-## Quantization Formats
+## 📄 License
 
-Common GGUF quantization formats (ordered by size/quality):
+MIT License - see LICENSE file
 
-| Format | Size | Quality | Use Case |
-|--------|------|---------|----------|
-| Q2_K | Smallest | Lower | Extreme compression |
-| Q3_K_M | Small | Good | Mobile/edge devices |
-| Q4_K_M | Medium | Very Good | **Recommended balance** |
-| Q5_K_M | Larger | Excellent | High quality |
-| Q6_K | Large | Near-original | Maximum quality |
-| Q8_0 | Very Large | ~Original | Minimal loss |
+## 🙏 Acknowledgments
 
-## Troubleshooting
+- [llama.cpp](https://github.com/ggerganov/llama.cpp) - GGUF support
+- [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) - Python bindings
+- [Qwen Team](https://github.com/QwenLM) - Excellent VLMs
+- ComfyUI Community
 
-### Error: mmproj file not found
+## 🔗 Links
 
-Either:
-1. Specify `mmproj_path` manually in the loader node
-2. Ensure the mmproj file is in the same directory as the model with a matching name pattern
+- [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
+- [GGUF Format](https://github.com/ggerganov/ggml/blob/master/docs/gguf.md)
+- [Qwen2.5-VL](https://github.com/QwenLM/Qwen2.5-VL)
 
-### Error: llama-cpp-python not installed
+---
 
-Install with GPU support:
-```bash
-CMAKE_ARGS="-DGGML_CUDA=on" uv pip install llama-cpp-python
-```
+**Made with ❤️ for the ComfyUI community**
 
-### Out of Memory Error
-
-- Reduce `n_ctx` (context size)
-- Use a more aggressive quantization (Q4 instead of Q6)
-- Reduce `n_gpu_layers` to offload fewer layers to GPU
-
-### Slow Performance
-
-- Increase `n_gpu_layers` to offload more to GPU
-- Use a smaller quantization (but may reduce quality)
-- Ensure CUDA/GPU support is properly compiled
-
-## Model Storage
-
-**Primary directory:** `ComfyUI/models/text_encoders/`
-
-Place your GGUF models here for automatic discovery:
-```
-ComfyUI/models/text_encoders/
-├── qwen2.5-vl-7b-q4/
-│   ├── model.gguf
-│   └── mmproj-f16.gguf
-└── qwen2.5-vl-3b-q5/
-    ├── model.gguf
-    └── mmproj-f16.gguf
-```
-
-**Legacy support:** Models in `ComfyUI/models/VLM_GGUF/` are also detected for backward compatibility.
-
-## Resources
-
-- [Qwen2.5-VL GitHub](https://github.com/QwenLM/Qwen2.5-VL)
-- [llama.cpp](https://github.com/ggerganov/llama.cpp)
-- [llama-cpp-python](https://github.com/abetlen/llama-cpp-python)
-- [GGUF Format Specification](https://github.com/ggerganov/ggml/blob/master/docs/gguf.md)
-
-## License
-
-MIT License - See LICENSE file for details
-
-## Credits
-
-- Qwen2.5-VL by Alibaba Cloud
-- llama.cpp by Georgi Gerganov
-- ComfyUI by comfyanonymous
-
+If you find this useful, please ⭐ star the repo!

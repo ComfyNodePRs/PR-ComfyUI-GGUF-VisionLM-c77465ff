@@ -2,9 +2,20 @@ import os
 import uuid
 import folder_paths
 import numpy as np
+import requests
+from tqdm import tqdm
 
 from PIL import Image
 from pathlib import Path
+
+# Import model registry
+try:
+    from .model_registry import get_registry
+    MODEL_REGISTRY = get_registry()
+    print("✅ Model registry loaded successfully")
+except Exception as e:
+    print(f"⚠️  Model registry load failed: {e}")
+    MODEL_REGISTRY = None
 
 # Model directories
 text_encoders_directory = os.path.join(folder_paths.models_dir, "text_encoders")
@@ -13,6 +24,125 @@ os.makedirs(text_encoders_directory, exist_ok=True)
 # Legacy support - also check VLM_GGUF directory
 vlm_gguf_directory = os.path.join(folder_paths.models_dir, "VLM_GGUF")
 os.makedirs(vlm_gguf_directory, exist_ok=True)
+
+# Predefined model repository - 智能匹配规则
+MODEL_REPO = {
+    # Qwen2.5-VL 3B 系列
+    "qwen2.5-vl-3b": {
+        "repo": "unsloth/Qwen2.5-VL-3B-Instruct-GGUF",
+        "mmproj": "mmproj-qwen2.5-vl-3b-instruct-f16.gguf",
+        "variants": {
+            "Q4_K_M": "qwen2.5-vl-3b-instruct-Q4_K_M.gguf",
+            "Q8_0": "qwen2.5-vl-3b-instruct-Q8_0.gguf",
+        }
+    },
+    # Qwen2.5-VL 7B NSFW Caption
+    "qwen2.5-vl-7b-nsfw": {
+        "repo": "mradermacher/Qwen2.5-VL-7B-NSFW-Caption-V4-GGUF",
+        "mmproj": "mmproj-Qwen2.5-VL-7B-NSFW-Caption-V4-f16.gguf",
+        "variants": {
+            "Q4_K_M": "Qwen2.5-VL-7B-NSFW-Caption-V4.Q4_K_M.gguf",
+            "Q8_0": "Qwen2.5-VL-7B-NSFW-Caption-V4.Q8_0.gguf",
+        }
+    },
+    # Qwen3-VL 8B Thinking
+    "qwen3-vl-8b-thinking": {
+        "repo": "NexaAI/Qwen3-VL-8B-Thinking-GGUF",
+        "mmproj": "mmproj-Qwen3-VL-8B-Thinking-f16.gguf",
+        "variants": {
+            "Q4_K_M": "Qwen3-VL-8B-Thinking-Q4_K_M.gguf",
+            "Q8_0": "Qwen3-VL-8B-Thinking-Q8_0.gguf",
+        }
+    },
+}
+
+
+def smart_match_mmproj(model_filename):
+    """Smart match mmproj file for model"""
+    # Use registry first
+    if MODEL_REGISTRY:
+        mmproj = MODEL_REGISTRY.smart_match_mmproj(model_filename)
+        if mmproj:
+            print(f"🎯 Registry matched mmproj: {mmproj}")
+            return mmproj
+    
+    # Fallback to hardcoded rules
+    model_lower = model_filename.lower()
+    
+    if 'mmproj' in model_lower:
+        return None
+    
+    for model_key, model_info in MODEL_REPO.items():
+        for variant_name, variant_file in model_info["variants"].items():
+            if variant_file.lower() == model_lower or model_lower.startswith(model_key):
+                return model_info["mmproj"]
+    
+    if 'qwen2.5-vl-3b' in model_lower:
+        return "mmproj-qwen2.5-vl-3b-instruct-f16.gguf"
+    elif 'qwen2.5-vl-7b' in model_lower:
+        if 'nsfw' in model_lower:
+            return "mmproj-Qwen2.5-VL-7B-NSFW-Caption-V4-f16.gguf"
+        else:
+            return "Qwen2.5-VL-7B-Instruct-Q8_0-mmproj-F16.gguf"
+    elif 'qwen3-vl' in model_lower:
+        return "mmproj-Qwen3-VL-8B-Thinking-f16.gguf"
+    
+    return None
+
+
+def auto_download_mmproj(model_filename, model_dir):
+    """自动下载缺失的 mmproj 文件"""
+    mmproj_name = smart_match_mmproj(model_filename)
+    if not mmproj_name:
+        return None
+    
+    mmproj_path = os.path.join(model_dir, mmproj_name)
+    
+    # 如果已存在，直接返回
+    if os.path.exists(mmproj_path):
+        return mmproj_path
+    
+    # 查找对应的仓库并下载
+    print(f"🔍 未找到 mmproj 文件: {mmproj_name}")
+    print(f"⬇️  正在自动下载...")
+    
+    for model_key, model_info in MODEL_REPO.items():
+        if model_info["mmproj"] == mmproj_name:
+            repo = model_info["repo"]
+            url = f"https://huggingface.co/{repo}/resolve/main/{mmproj_name}"
+            
+            try:
+                print(f"📥 从 {repo} 下载 mmproj...")
+                download_file(url, mmproj_path, desc=mmproj_name)
+                print(f"✅ mmproj 下载成功: {mmproj_path}")
+                return mmproj_path
+            except Exception as e:
+                print(f"❌ mmproj 下载失败: {str(e)}")
+                return None
+    
+    print(f"⚠️  未找到 {mmproj_name} 的下载源")
+    return None
+
+
+def download_file(url, dest_path, desc="Downloading"):
+    """Download file with progress bar"""
+    response = requests.get(url, stream=True)
+    response.raise_for_status()
+    
+    total_size = int(response.headers.get('content-length', 0))
+    
+    with open(dest_path, 'wb') as f, tqdm(
+        desc=desc,
+        total=total_size,
+        unit='iB',
+        unit_scale=True,
+        unit_divisor=1024,
+    ) as pbar:
+        for data in response.iter_content(chunk_size=1024):
+            size = f.write(data)
+            pbar.update(size)
+    
+    print(f"✅ Downloaded: {dest_path}")
 
 # Register text_encoders folder with ComfyUI's folder_paths system
 # This enables support for extra_model_paths.yaml configuration
@@ -36,6 +166,10 @@ except Exception as e:
 
 def get_available_gguf_models():
     """Scan for available GGUF models in text_encoders directory and extra model paths"""
+    # Use cache to avoid repeated scanning
+    if hasattr(get_available_gguf_models, '_cache'):
+        return get_available_gguf_models._cache
+    
     models = []
     model_paths_map = {}  # Map model name to full path
     
@@ -96,16 +230,46 @@ def get_available_gguf_models():
                         models.append(model_key)
                         print(f"   ✓ Found: {model_key}")
     
-    if not models:
-        print("❌ No GGUF models found in any configured path")
-        models = ["No GGUF models found - place in models/text_encoders/"]
+    # 添加可下载的模型到列表
+    print(f"📦 Adding downloadable models to list...")
+    downloadable_models = []
+    
+    # 优先使用注册表
+    if MODEL_REGISTRY:
+        registry_models = MODEL_REGISTRY.get_downloadable_models('image_analysis')
+        for display_name, info in registry_models:
+            # 检查是否已经存在本地
+            if info['file'] not in models:
+                downloadable_models.append(display_name)
+                model_paths_map[display_name] = f"DOWNLOAD:{info['file']}"
+                print(f"   + {display_name}")
     else:
-        print(f"✅ Total GGUF models found: {len(models)}")
+        # 降级到硬编码
+        for model_key, model_info in MODEL_REPO.items():
+            for variant_name, variant_file in model_info["variants"].items():
+                if variant_file not in models:
+                    display_name = f"[⬇️ 可下载] {variant_file}"
+                    downloadable_models.append(display_name)
+                    model_paths_map[display_name] = f"DOWNLOAD:{variant_file}"
+                    print(f"   + {display_name}")
+    
+    # 合并本地模型和可下载模型
+    all_models = models + downloadable_models
+    
+    if not models and not downloadable_models:
+        print("❌ No GGUF models found")
+        all_models = ["No models available"]
+    else:
+        print(f"✅ Total models: {len(models)} local + {len(downloadable_models)} downloadable")
     
     # Store the mapping globally for use in load_model
     get_available_gguf_models.model_paths = model_paths_map
     
-    return sorted(models)
+    # Cache the result
+    sorted_models = sorted(all_models, key=lambda x: (x.startswith("[⬇️"), x))
+    get_available_gguf_models._cache = sorted_models
+    
+    return sorted_models
 
 
 class LoadQwen2_5_VL_GGUF:
@@ -520,16 +684,256 @@ class Qwen2_5_VL_GGUF_Batch_Describe:
             return (error_msg,)
 
 
+class Qwen2_5_VL_GGUF_All_In_One:
+    """
+    ComfyUI Node that combines model loading and image description in one node
+    """
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "required": {
+                "model": (get_available_gguf_models(), {
+                    "tooltip": "Select GGUF model from models/text_encoders/ directory"
+                }),
+                "image": ("IMAGE",),
+                "prompt": ("STRING", {
+                    "default": "Describe this image in detail.",
+                    "multiline": True,
+                    "tooltip": "Text prompt for image description"
+                }),
+                "max_tokens": ("INT", {
+                    "default": 512,
+                    "min": 1,
+                    "max": 4096,
+                    "step": 1,
+                    "tooltip": "Maximum number of tokens to generate"
+                }),
+                "temperature": ("FLOAT", {
+                    "default": 0.7,
+                    "min": 0.0,
+                    "max": 2.0,
+                    "step": 0.1,
+                    "tooltip": "Sampling temperature (higher = more random)"
+                }),
+                "top_p": ("FLOAT", {
+                    "default": 0.9,
+                    "min": 0.0,
+                    "max": 1.0,
+                    "step": 0.05,
+                    "tooltip": "Nucleus sampling probability"
+                }),
+                "top_k": ("INT", {
+                    "default": 50,
+                    "min": 1,
+                    "max": 100,
+                    "tooltip": "Top-k sampling"
+                }),
+                "seed": ("INT", {
+                    "default": 0,
+                    "min": 0,
+                    "max": 0xFFFFFFFFFFFFFFFF,
+                    "tooltip": "Random seed for reproducibility"
+                }),
+                "n_ctx": ("INT", {
+                    "default": 4096,
+                    "min": 512,
+                    "max": 32768,
+                    "step": 512,
+                    "tooltip": "Context window size"
+                }),
+                "n_gpu_layers": ("INT", {
+                    "default": -1,
+                    "min": -1,
+                    "max": 200,
+                    "tooltip": "Number of layers to offload to GPU (-1 for all)"
+                }),
+            },
+            "optional": {
+                "mmproj_path": ("STRING", {
+                    "default": "",
+                    "multiline": False,
+                    "tooltip": "Optional: Path to mmproj file. Leave empty for auto-detection."
+                }),
+            }
+        }
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("description",)
+    FUNCTION = "describe_image_all_in_one"
+    CATEGORY = "Qwen2.5-VL-GGUF"
+
+    def describe_image_all_in_one(self, model, image, prompt, max_tokens, temperature, 
+                                   top_p, top_k, seed, n_ctx, n_gpu_layers, mmproj_path=""):
+        """Load model and generate image description in one step"""
+        try:
+            from llama_cpp import Llama
+            from llama_cpp.llama_chat_format import Qwen25VLChatHandler
+            import torch
+            
+            # Step 1: 检查是否是下载请求
+            model_path = None
+            if model.startswith("[⬇️ 可下载]"):
+                # 提取实际文件名
+                actual_filename = model.replace("[⬇️ 可下载] ", "")
+                print(f"📥 检测到下载请求: {actual_filename}")
+                
+                # 查找对应的仓库并下载
+                download_success = False
+                for model_key, model_info in MODEL_REPO.items():
+                    for variant_name, variant_file in model_info["variants"].items():
+                        if variant_file == actual_filename:
+                            repo = model_info["repo"]
+                            dest_path = os.path.join(text_encoders_directory, actual_filename)
+                            
+                            if os.path.exists(dest_path):
+                                print(f"✅ 模型已存在: {actual_filename}")
+                                model_path = dest_path
+                                download_success = True
+                                break
+                            
+                            # 下载模型
+                            url = f"https://huggingface.co/{repo}/resolve/main/{actual_filename}"
+                            print(f"⬇️  正在下载: {actual_filename}")
+                            print(f"📂 仓库: {repo}")
+                            
+                            try:
+                                download_file(url, dest_path, desc=actual_filename)
+                                model_path = dest_path
+                                download_success = True
+                                
+                                # 清除缓存以更新列表
+                                if hasattr(get_available_gguf_models, '_cache'):
+                                    delattr(get_available_gguf_models, '_cache')
+                                print(f"✅ 下载完成: {actual_filename}")
+                                break
+                            except Exception as e:
+                                raise Exception(f"下载失败: {str(e)}")
+                    
+                    if download_success:
+                        break
+                
+                if not download_success:
+                    raise Exception(f"未找到模型 {actual_filename} 的下载源")
+            
+            # Step 2: 正常的模型路径解析
+            if not model_path:
+                if hasattr(get_available_gguf_models, 'model_paths') and model in get_available_gguf_models.model_paths:
+                    model_path = get_available_gguf_models.model_paths[model]
+                else:
+                    if model.startswith("VLM_GGUF/"):
+                        rel_path = model.replace("VLM_GGUF/", "")
+                        model_path = os.path.join(vlm_gguf_directory, rel_path)
+                    else:
+                        model_path = os.path.join(text_encoders_directory, model)
+            
+            if not model_path or not os.path.exists(model_path):
+                raise FileNotFoundError(f"❌ GGUF model file not found: {model}")
+            
+            # 智能检测和自动下载 mmproj
+            if not mmproj_path:
+                model_dir = os.path.dirname(model_path)
+                model_filename = os.path.basename(model_path)
+                
+                # 1. 首先尝试智能匹配
+                expected_mmproj = smart_match_mmproj(model_filename)
+                if expected_mmproj:
+                    expected_path = os.path.join(model_dir, expected_mmproj)
+                    if os.path.exists(expected_path):
+                        mmproj_path = expected_path
+                        print(f"✅ 智能匹配到 mmproj: {expected_mmproj}")
+                    else:
+                        # 2. 如果不存在，自动下载
+                        print(f"🤖 智能下载 mmproj: {expected_mmproj}")
+                        mmproj_path = auto_download_mmproj(model_filename, model_dir)
+                
+                # 3. 如果智能匹配失败，尝试目录扫描
+                if not mmproj_path:
+                    for file in os.listdir(model_dir):
+                        if 'mmproj' in file.lower() and file.endswith('.gguf'):
+                            mmproj_path = os.path.join(model_dir, file)
+                            print(f"🔍 目录扫描找到 mmproj: {mmproj_path}")
+                            break
+            
+            # Step 2: Initialize model
+            print(f"🚀 Loading GGUF model: {model_path}")
+            chat_handler = Qwen25VLChatHandler(clip_model_path=mmproj_path) if mmproj_path else None
+            
+            llm = Llama(
+                model_path=model_path,
+                chat_handler=chat_handler,
+                n_ctx=n_ctx,
+                n_gpu_layers=n_gpu_layers,
+                verbose=False,
+                seed=seed
+            )
+            
+            # Step 3: Process image and save to temporary file
+            unique_id = uuid.uuid4().hex
+            temp_image_path = os.path.join(folder_paths.get_temp_directory(), f"qwen_temp_{seed}_{unique_id}.png")
+            
+            # Convert tensor to PIL Image
+            img_array = image.cpu().numpy()
+            if img_array.ndim == 4:
+                img_array = img_array[0]  # Take first image if batch
+            img_array = np.clip(255.0 * img_array, 0, 255).astype(np.uint8)
+            
+            pil_image = Image.fromarray(img_array)
+            pil_image.save(temp_image_path)
+            
+            # Step 4: Generate description
+            print(f"💭 Generating description with prompt: {prompt[:50]}...")
+            
+            # Prepare message content using image_url format (required for Qwen2.5-VL)
+            content = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"file://{temp_image_path}"}
+                },
+                {
+                    "type": "text",
+                    "text": prompt
+                }
+            ]
+            
+            messages = [{"role": "user", "content": content}]
+            
+            response = llm.create_chat_completion(
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                stream=False
+            )
+            
+            # Clean up
+            if os.path.exists(temp_image_path):
+                os.remove(temp_image_path)
+            
+            description = response['choices'][0]['message']['content']
+            print(f"✅ Generated description ({len(description)} chars)")
+            
+            return (description,)
+            
+        except Exception as e:
+            import traceback
+            error_msg = f"❌ Error: {str(e)}"
+            print(f"❌ Detailed error:\n{traceback.format_exc()}")
+            return (error_msg,)
+
+
 # Node registration
 NODE_CLASS_MAPPINGS = {
     "LoadQwen2_5_VL_GGUF": LoadQwen2_5_VL_GGUF,
     "Qwen2_5_VL_GGUF_Describe_Image": Qwen2_5_VL_GGUF_Describe_Image,
     "Qwen2_5_VL_GGUF_Batch_Describe": Qwen2_5_VL_GGUF_Batch_Describe,
+    "Qwen2_5_VL_GGUF_All_In_One": Qwen2_5_VL_GGUF_All_In_One,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "LoadQwen2_5_VL_GGUF": "Load Qwen2.5-VL GGUF Model",
     "Qwen2_5_VL_GGUF_Describe_Image": "Qwen2.5-VL GGUF Describe Image",
     "Qwen2_5_VL_GGUF_Batch_Describe": "Qwen2.5-VL GGUF Batch Describe",
+    "Qwen2_5_VL_GGUF_All_In_One": "🔥 Qwen2.5-VL GGUF (All-in-One)",
 }
 

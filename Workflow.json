@@ -1,0 +1,58 @@
+{
+  "1": {
+    "inputs": {
+      "prompt": "Describe this image in detail.",
+      "max_tokens": 512,
+      "temperature": 0.7,
+      "top_p": 0.9,
+      "top_k": 50,
+      "seed": 555890328794161,
+      "model": [
+        "4",
+        0
+      ],
+      "image": [
+        "5",
+        0
+      ]
+    },
+    "class_type": "Qwen2_5_VL_GGUF_Describe_Image",
+    "_meta": {
+      "title": "Qwen2.5-VL GGUF Describe Image"
+    }
+  },
+  "4": {
+    "inputs": {
+      "model": "Qwen2.5-VL-7B-Instruct-Q8_0.gguf",
+      "mmproj_path": "",
+      "n_ctx": 4096,
+      "n_gpu_layers": -1
+    },
+    "class_type": "LoadQwen2_5_VL_GGUF",
+    "_meta": {
+      "title": "Load Qwen2.5-VL GGUF Model"
+    }
+  },
+  "5": {
+    "inputs": {
+      "image": "00025-979066813.jpeg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "加载图像"
+    }
+  },
+  "6": {
+    "inputs": {
+      "text_undefined": "\nThe image depicts a person sitting on a red cushioned chair in a room with a vintage aesthetic. The individual has long, wavy blonde hair and is wearing a green dress with a white ruffled collar and sleeves. The dress has a fitted bodice with a dark blue corset-like overlay that has white buttons. The person is also wearing sheer white stockings and a delicate gold necklace. The background features a wooden desk with a few items on it, including what appears to be a pen holder and some papers. The room has a warm, inviting ambiance with soft lighting, and there is a framed picture on the wall to the right. The overall setting suggests a cozy, possibly historical or literary-inspired environment.",
+      "text": [
+        "1",
+        0
+      ]
+    },
+    "class_type": "ShowText|pysssss",
+    "_meta": {
+      "title": "Show Text 🐍"
+    }
+  }
+}
