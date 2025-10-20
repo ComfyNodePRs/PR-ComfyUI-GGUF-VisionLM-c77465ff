@@ -125,24 +125,33 @@ def auto_download_mmproj(model_filename, model_dir):
 
 
 def download_file(url, dest_path, desc="Downloading"):
-    """Download file with progress bar"""
+    """Download file with progress display"""
     response = requests.get(url, stream=True)
     response.raise_for_status()
     
     total_size = int(response.headers.get('content-length', 0))
+    downloaded = 0
+    chunk_size = 8192  # 8KB chunks
     
-    with open(dest_path, 'wb') as f, tqdm(
-        desc=desc,
-        total=total_size,
-        unit='iB',
-        unit_scale=True,
-        unit_divisor=1024,
-    ) as pbar:
-        for data in response.iter_content(chunk_size=1024):
+    print(f"📦 文件大小: {total_size / (1024**3):.2f} GB")
+    print(f"⏳ 开始下载...")
+    
+    last_percent = 0
+    with open(dest_path, 'wb') as f:
+        for data in response.iter_content(chunk_size=chunk_size):
             size = f.write(data)
-            pbar.update(size)
+            downloaded += size
+            
+            # 每10%显示一次进度
+            if total_size > 0:
+                percent = int((downloaded / total_size) * 100)
+                if percent >= last_percent + 10:
+                    mb_downloaded = downloaded / (1024**2)
+                    mb_total = total_size / (1024**2)
+                    print(f"📊 进度: {percent}% ({mb_downloaded:.1f}/{mb_total:.1f} MB)")
+                    last_percent = percent
     
-    print(f"✅ Downloaded: {dest_path}")
+    print(f"✅ 下载完成: {dest_path}")
 
 # Register text_encoders folder with ComfyUI's folder_paths system
 # This enables support for extra_model_paths.yaml configuration
