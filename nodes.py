@@ -772,9 +772,10 @@ class Qwen2_5_VL_GGUF_All_In_One:
             
             # Step 1: 检查是否是下载请求
             model_path = None
-            if model.startswith("[⬇️ 可下载]"):
-                # 提取实际文件名
-                actual_filename = model.replace("[⬇️ 可下载] ", "")
+            if model.startswith("[⬇️"):
+                # 提取实际文件名（移除 [⬇️ 系列名] 前缀）
+                import re
+                actual_filename = re.sub(r'^\[⬇️.*?\]\s*', '', model)
                 print(f"📥 检测到下载请求: {actual_filename}")
                 
                 # 查找对应的仓库并下载
